@@ -1,0 +1,59 @@
+spring:
+  cloud:
+    discovery:
+      enabled: false
+  datasource:
+    url: jdbc:oracle:thin:@10.235.84.41:1771:SSO
+    driver-class-name: oracle.jdbc.OracleDriver
+    username: SSOPORTAL
+    password: P0rt4l#m2e
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.OracleDialect
+        format_sql: false
+    open-in-view: false
+  data:
+    redis:
+      host: 10.230.83.32
+      port: 6379
+      password: M@ybank2025!
+
+cfo:
+  app:
+    jwtSecret: test-secret-key-1111-2222-3333-4444
+    jwtExpirationMs: 100000000
+    jwtRefreshExpirationMs: 100000000
+
+m2e:
+  secure2u:
+    rest:
+      generate-push:
+        url: "http://10.235.83.32:9019/secure2u/v1/generatePush"
+
+rcas:
+  wsVerifySimpleLogin:
+    url: "http://10.235.83.32:9017/rcas/v1/wsVerifySimpleLogin"
+  wsForceChangeStaticPassword:
+    url: "http://10.235.83.32:9017/rcas/v1/wsForceChangeStaticPassword"
+  wsValidateTokenSerialNo:
+    url: "http://10.235.83.32:9017/rcas/v1/wsValidateTokenSerialNo"
+  wsVerifyTokenOTP:
+    url: "http://10.235.83.32:9017/rcas/v1/wsVerifyTokenOTP"
+  wsGenerateStaticPassword:
+    url: "http://10.235.83.32:9017/rcas/v1/wsGenerateStaticPassword"
+  wsUpdateUserStatus:
+    url: "http://10.235.83.32:9017/rcas/v1/wsUpdateUserStatusV2"
+  wsQueryUserProfile:
+    url: "http://10.235.83.32:9017/rcas/v1/wsQueryUserProfileV2"
+
+common:
+  applicationlist:
+    url: http://10.235.83.32:9011/common/v1/external/share/application-list
+
+elasticsearch:
+  host: http://10.235.83.31:9200
+  username: elastic
+  password: M@ybank2025!

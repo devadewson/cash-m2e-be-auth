@@ -1,0 +1,56 @@
+name: Prod Package
+env:
+  NODE_EXTRA_CA_CERTS: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+  CHANGE_NAME: $(echo ${GITHUB_REF##*/} | sed -e 's/_[^;]*$//')
+  BRANCH_NAME: $(echo ${GITHUB_REF})
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: "Enter Baseline "
+        required: true
+
+jobs:
+  download:
+    runs-on: RUNNER-LINUX6-7
+    steps:
+      - shell: bash
+        run: |
+          echo "Cleaning workspace directory..."
+          sudo rm -rfv ${{ github.workspace }}
+          mkdir -p ${{ github.workspace }}
+      - name: Set Change
+        id: change-id
+        run: |
+          echo "change_id=${{env.CHANGE_NAME}}" >> $GITHUB_ENV 
+      - name: Set Branch
+        id: branch-id
+        run: |
+          echo "branch_id=${{env.BRANCH_NAME}}" >> $GITHUB_ENV 
+      - name: Download File from UAT
+        uses: dawidd6/action-download-artifact@v9
+        id: download-artifact
+        with:
+          github_token: ${{secrets.GITHUB_TOKEN}}
+          repo: '${{ github.repository_owner }}/${{github.event.repository.name}}'
+          branch: ${{env.branch_id}}
+          workflow: main-ci.yml
+          workflow_conclusion: success
+          if_no_artifact_found: fail
+          name: ${{ inputs.baseline }}
+          skip_unpack: false
+
+      - name: Push to Nexus for staging
+        run: |
+          curl -v --user ${{ secrets.NEXUS_ID }}:${{ secrets.NEXUS_PASSWORD }} --upload-file ${{ github.workspace }}/* https://nexus.maybank.com/repository/cashtech/${{ github.event.repository.name }}-${{env.CHANGE_NAME}}/
+      - name: Summary
+        run: |
+          {
+            echo "### :: Workflow inputs"
+            echo "| Arg                 | Value |"
+            echo "| ------------------- | ----- |"
+            echo "| Baseline            | ${{ inputs.baseline }} |"
+            echo "| Branch              | ${{ github.ref_name }} |"
+            echo "| Change              | ${{env.CHANGE_NAME}}   |"
+              } >> $GITHUB_STEP_SUMMARY

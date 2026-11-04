@@ -1,0 +1,10 @@
+spring:
+  config:
+    import:
+      - file:/app/cfo-dev/authentication/properties/application.yml
+      - file:/app/cfo-dev/properties/token.properties
+      - file:/app/cfo-dev/properties/rcas.properties
+      - file:/app/cfo-dev/properties/external.properties
+      - file:/app/cfo-dev/properties/messaging.properties
+      - file:/app/cfo-dev/properties/db-sso.properties
+      - file:/app/cfo-dev/properties/mdip.properties

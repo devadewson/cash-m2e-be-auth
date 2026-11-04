@@ -1,0 +1,110 @@
+spring:
+  application:
+    name: M2E-AUTHENTICATION
+  profiles:
+    default: local
+  cloud:
+    discovery:
+      enabled: true
+  datasource:
+    hikari:
+      idle-timeout: 10000
+      maximumPoolSize: 30
+      minimum-idle: 10
+
+rcms:
+  datasource:
+    url: jdbc:oracle:thin:@10.235.67.71:1521:DTBPROD
+    driverClassName: oracle.jdbc.OracleDriver
+    username: ebbase
+    password: ebbase#123
+
+  task:
+    execution:
+      pool:
+        core-size: 5
+        max-size: 10
+        queue-capacity: 25
+        keep-alive: 60s
+      thread-name-prefix: AsyncExecutor-
+      shutdown:
+        await-termination: true
+        await-termination-period: 30s
+
+jasypt:
+  encryptor:
+    password: ${JASYPT_ENCRYPTOR_PASSWORD:Maybank1!}
+
+server:
+  port: 9014
+  servlet:
+    context-path: /auth
+  error:
+    include-message: always
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    serviceUrl:
+      defaultZone: ${EUREKA_URI:http://10.235.83.32:7012/eureka}
+  instance:
+    preferIpAddress: true
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+logger:
+  path: /Users/yoga/app/cfo/authentication/logs
+
+logstash:
+  host: 10.235.83.32:5000
+
+m2e:
+  # Supported values (case-sensitive):
+  # - production (default)
+  # - performance-test (mocks RCAS responses)
+  implementation: production
+  integration:
+    cashlite:
+      enabled: false
+    secretQuestion:
+        url: http://172.31.196.39:7013
+        uriValidate: /common/v1/secret-questions/validate
+    rest:
+      cashlite-product-acct:
+        url: https://10.170.116.154:443
+        uri: /cash/sso/api/user/userAcctProductList
+      cashlite-product:
+        url: https://10.170.116.154:443
+        uri: /cash/sso/api/user/userProductList
+  perf:
+    monitor:
+      elapse:
+        time:
+          enable: true
+          package:
+            includes: com.m2e.authetication.repository
+  mobile:
+    rest:
+      secret-question:
+        url: https://MBBRCMMSITAPP01:8443
+        uri: /web/userSecretQuestion
+        uriUpdate: /web/updateSecretQuestion
+        uriAll: /web/secretQuestion
+        uriValidate: /web/validateSecretQuestion
+    secretKey: ENC(+0c3FUgeo3uJ4XLKLGI5H12Dr+H3mTNwno9gjSSM9PX2nbEkdDo9KL+0haSMp6PiMVpP0dgC7hdo6wU4t1LS/g==)
+  timeout:
+    idle: 30
+    session: 15
+management:
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0
+    mdc:
+      enabled: true

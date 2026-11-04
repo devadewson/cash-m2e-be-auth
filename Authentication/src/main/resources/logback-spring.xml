@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <springProperty scope="context" name="SPRING_APPLICATION_NAME" source="spring.application.name"/>
+    <springProperty scope="context" name="SPRING_ACTIVE_PROFILE" source="spring.profiles.active" defaultValue="local"/>
+    <springProperty scope="context" name="LOGS" source="logger.path"/>
+    <springProperty scope="context" name="LOGSTASH_HOST" source="logstash.host"/>
+
+    <property name="LOG_PATTERN" value="[%date] [%level] [%logger{10}] %msg%n%throwable"/>
+
+    <!-- CONSOLE APPENDER - biar keliatan di IDEA -->
+    <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- FILE APPENDER -->
+    <appender name="RollingFile" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOGS}/m2e-authentication.log</file>
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <Pattern>${LOG_PATTERN}</Pattern>
+        </encoder>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOGS}/archived/m2e-authentication-%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <timeBasedFileNamingAndTriggeringPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedFNATP">
+                <maxFileSize>100MB</maxFileSize>
+            </timeBasedFileNamingAndTriggeringPolicy>
+        </rollingPolicy>
+    </appender>
+
+    <!-- LOGSTASH APPENDER (INFO+) -->
+    <appender name="logstashSync" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+        <destination>${LOGSTASH_HOST}</destination>
+        <connectionTimeout>10000</connectionTimeout>
+        <writeTimeout>10000</writeTimeout>
+        <reconnectionDelay>5000</reconnectionDelay>
+        <queueSize>256</queueSize>
+        <ringBufferSize>1024</ringBufferSize>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <includeMdc>true</includeMdc>
+            <includeCallerData>true</includeCallerData>
+            <customFields>
+                {
+                    "data_stream": {
+                        "type": "logs",
+                        "dataset": "convergence",
+                        "namespace": "${SPRING_ACTIVE_PROFILE}"
+                    },
+                    "app_name":"${SPRING_APPLICATION_NAME}",
+                    "env":"${SPRING_ACTIVE_PROFILE}"
+                }
+            </customFields>
+        </encoder>
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>INFO</level>
+        </filter>
+    </appender>
+
+    <!-- Async wrapper to avoid blocking application threads -->
+    <appender name="logstash" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="logstashSync"/>
+        <queueSize>8192</queueSize>
+        <!-- 0 => do not discard even when queue is near full -->
+        <discardingThreshold>0</discardingThreshold>
+        <!-- If queue fills, drop events instead of blocking app threads -->
+        <neverBlock>true</neverBlock>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="console"/>
+        <appender-ref ref="RollingFile"/>
+        <appender-ref ref="logstash"/>
+    </root>
+
+    <!-- Silence noisy connection failures from the Logstash appender itself -->
+    <logger name="net.logstash.logback.appender.LogstashTcpSocketAppender" level="OFF" additivity="false"/>
+    <logger name="net.logstash.logback.encoder" level="ERROR" additivity="false"/>
+</configuration>

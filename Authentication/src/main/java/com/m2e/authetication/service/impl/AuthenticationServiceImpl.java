@@ -259,12 +259,25 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 publishCfoLoginHistory(loginHistory);
             }
 
-            String corpId = (corpUser != null && corpUser.getCorporation() != null)
-                    ? corpUser.getCorporation().getCorpId()
-                    : userProfile.getCompanyID();
-            String corpLongName = (corpUser != null && corpUser.getCorporation() != null)
-                    ? corpUser.getCorporation().getCorpLongName()
-                    : userProfile.getCompanyID();
+            // SEMENTARA: companyId di response login = corpId di JWT (perusahaan dari RCAS saat login),
+            // supaya FE (PortalHeader) cocok dengan hasil subscriber-link-company-list.
+            String corpId = (userProfile.getCompanyID() != null && !userProfile.getCompanyID().isBlank())
+                    ? userProfile.getCompanyID()
+                    : ((corpUser != null && corpUser.getCorporation() != null)
+                        ? corpUser.getCorporation().getCorpId()
+                        : null);
+            Corp loginCorp = (corpId != null) ? corpRepository.findByCorpId(corpId) : null;
+            String corpLongName;
+            if (loginCorp != null) {
+                corpLongName = loginCorp.getCorpLongName();
+            } else if (corpUser != null && corpUser.getCorporation() != null
+                    && corpUser.getCorporation().getCorpId().equals(corpId)) {
+                corpLongName = corpUser.getCorporation().getCorpLongName();
+            } else {
+                corpLongName = corpId;
+            }
+            log.info("Login response company: userId={}, corpId={}, corpLongName={}",
+                    userProfile.getUserID(), corpId, corpLongName);
 
             loginResponse = constructLoginResponseDto(corpUser, jwt, refreshToken, userProfile, simpleLoginResponse,
                     corpId, corpLongName, true);
@@ -1915,9 +1928,19 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         // Checking did in /login endpoint
         CorpUser corpUser = corpUserRepository.findByUserId(userId).orElseThrow(
                 () -> new ResourceNotFoundException("Requested UserId Not found in system " + userId));
-        Corp corp = Optional.ofNullable(corpRepository.findByCorpId(corpUser.getCorporation().getCorpId())).orElseThrow(
-                () -> new ResourceNotFoundException(
-                        "Requested Corp Id Not found in system " + corpUser.getCorporation().getCorpId()));
+
+        // SEMENTARA: perusahaan diambil dari RCAS (sama dengan corpId di JWT),
+        // jika tidak ada di TBL_CORP pakai perusahaan dari TBL_CORP_USR.
+        String dbCorpId = corpUser.getCorporation().getCorpId();
+        String loginCorpId = (userProfile.getCompanyID() != null && !userProfile.getCompanyID().isBlank())
+                ? userProfile.getCompanyID()
+                : dbCorpId;
+        Corp corp = Optional.ofNullable(corpRepository.findByCorpId(loginCorpId))
+                .or(() -> Optional.ofNullable(corpRepository.findByCorpId(dbCorpId)))
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Requested Corp Id Not found in system " + loginCorpId));
+        log.info("loginWithSecretQuestion company: userId={}, loginCorpId={}, responseCorpId={}",
+                userId, loginCorpId, corp.getCorpId());
 
         long timeout = jwtUtil.returnTimeOutValue(SecurityPolicyMaint.AUTH_POLICIES_ABSOLUTE_SESSION_TIMEOUT.getCode());
 

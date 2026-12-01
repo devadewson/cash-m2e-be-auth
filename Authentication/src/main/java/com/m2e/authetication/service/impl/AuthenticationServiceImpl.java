@@ -162,6 +162,14 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Value("${sso.token.appId}")
     private String appId;
 
+    @Value("${sso.validateToken.timeout-seconds:15}")
+    private long matsVerifyTimeoutSeconds;
+
+    private static final java.net.http.HttpClient MATS_HTTP_CLIENT = java.net.http.HttpClient.newBuilder()
+            .version(java.net.http.HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+
     @Autowired
     private RcmsUserRepository rcmsUserRepository;
 
@@ -1284,22 +1292,32 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             if (!StringUtils.hasText(auth)) {
                 return null;
             }
-            HttpHeaders headers = new HttpHeaders();
             String bearerToken = auth.startsWith("Bearer ") ? auth : "Bearer " + auth;
-            headers.add(HttpHeaders.AUTHORIZATION, bearerToken);
-            headers.setContentType(MediaType.APPLICATION_JSON);
+            String requestJson = "{\"appId\":\"" + (appId != null ? appId : "DEV") + "\"}";
 
-            Map<String, String> requestBody = Map.of("appId", appId != null ? appId : "DEV");
+            // Pakai JDK HttpClient: panggilan via WebClient ke MATS selalu timeout di container,
+            // sedangkan JDK HttpClient dari container yang sama dijawab < 1 detik.
+            log.info("Calling MATS Verify Token API at: {} (timeout {}s)", validateTokenUrl, matsVerifyTimeoutSeconds);
+            java.net.http.HttpRequest httpRequest = java.net.http.HttpRequest.newBuilder(java.net.URI.create(validateTokenUrl))
+                    .timeout(Duration.ofSeconds(matsVerifyTimeoutSeconds))
+                    .header(HttpHeaders.AUTHORIZATION, bearerToken)
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(requestJson))
+                    .build();
 
-            log.info("Calling MATS Verify Token API at: {}", validateTokenUrl);
-            JsonNode response = apiClientCallService
-                    .sendPostRequest(validateTokenUrl, requestBody, headers, JsonNode.class)
-                    .timeout(Duration.ofSeconds(5))
-                    .onErrorResume(e -> {
-                        log.warn("MATS verify token failed: {}", e.getMessage());
-                        return Mono.empty();
-                    })
-                    .block();
+            JsonNode response = null;
+            try {
+                long start = System.currentTimeMillis();
+                java.net.http.HttpResponse<String> httpResponse = MATS_HTTP_CLIENT.send(httpRequest,
+                        java.net.http.HttpResponse.BodyHandlers.ofString());
+                log.info("MATS Verify Token HTTP {} in {}ms: {}", httpResponse.statusCode(),
+                        System.currentTimeMillis() - start, httpResponse.body());
+                if (httpResponse.statusCode() >= 200 && httpResponse.statusCode() < 300) {
+                    response = new com.fasterxml.jackson.databind.ObjectMapper().readTree(httpResponse.body());
+                }
+            } catch (Exception e) {
+                log.warn("MATS verify token failed: {}", e.toString());
+            }
 
             log.info("MATS Verify Token Response: {}", response);
             if (response == null) {
